@@ -26,7 +26,7 @@
     <script>(function(){var s=document.createElement("script");s.src="/_space/feedback.js";s.defer=true;document.head.appendChild(s)})()</script>
   </head>
   <body>
-    <!-- Full-bleed: the bar and main fill the window; nothing frames the app. -->
+    <!-- Full-bleed: the bar and the three regions fill the window; nothing frames the app. -->
     <header class="bar">
       <img class="logo" src="../icon.svg" alt="" />
       <h1 data-i18n="title"></h1>
@@ -38,9 +38,135 @@
         <button type="button" class="theme" id="theme"></button>
       </div>
     </header>
-    <main>
-      <p id="message" data-i18n="loading"></p>
+    <nav class="tabs" id="tabs" role="tablist">
+      <button type="button" role="tab" data-pane="list" data-i18n="tab_list"></button>
+      <button type="button" role="tab" data-pane="result" data-i18n="tab_result"></button>
+      <button type="button" role="tab" data-pane="convo" data-i18n="tab_convo"></button>
+    </nav>
+    <main id="main" data-pane="result" class="no-job">
+      <aside class="list" id="list">
+        <div class="list-head"><button type="button" class="btn" id="new" data-i18n="new"></button></div>
+        <ul id="jobs"></ul>
+        <p class="muted line" id="list-empty" hidden data-i18n="list_empty"></p>
+      </aside>
+      <section class="result" id="result">
+        <div class="toolbar" id="toolbar" hidden>
+          <!-- The title renames in place: a click turns it into a box (Enter saves, Esc cancels). -->
+          <h2 class="title-wrap"><button type="button" class="title-btn" id="job-title"></button><input type="text" id="title-edit" hidden /></h2>
+          <p class="error-text title-error" id="title-error" role="alert" hidden></p>
+          <div class="actions" id="actions">
+            <a class="btn" id="download" data-i18n="download"></a>
+            <button type="button" class="btn text" id="delete" data-i18n="delete"></button>
+          </div>
+          <div class="actions" id="confirm" hidden>
+            <span class="muted small" data-i18n="delete_ask"></span>
+            <button type="button" class="btn" id="delete-yes" data-i18n="delete_yes"></button>
+            <button type="button" class="btn text" id="delete-no" data-i18n="cancel"></button>
+          </div>
+        </div>
+        <div class="job-body" id="job" hidden>
+          <p class="job-state" id="job-state"></p>
+          <p class="job-fonts" id="job-fonts" hidden></p>
+          <div class="job-split">
+            <ul class="strip" id="strip"></ul>
+            <div class="compare" id="compare">
+              <div class="compare-head">
+                <p id="page-line"></p>
+                <button type="button" class="btn" id="retry" data-i18n="retry"></button>
+              </div>
+              <p class="page-error" id="page-error" hidden></p>
+              <!-- Below 800px one panel at a time: this switch sits above the image, which stays in place. -->
+              <div class="seg view-switch" id="pair-switch" role="group">
+                <button type="button" data-show="orig" data-i18n="show_orig"></button>
+                <button type="button" data-show="rebuilt" data-i18n="show_rebuilt"></button>
+              </div>
+              <div class="pair" id="pair" data-show="rebuilt">
+                <figure class="fig-orig"><div class="cap"><figcaption data-i18n="original"></figcaption></div><div id="orig"></div></figure>
+                <figure class="fig-rebuilt">
+                  <div class="cap">
+                    <figcaption data-i18n="rebuilt"></figcaption>
+                    <label class="marks-toggle" id="marks-toggle"><input type="checkbox" id="marks" checked /><span data-i18n="marks_toggle"></span></label>
+                  </div>
+                  <div id="rebuilt"></div>
+                  <p class="legend" id="legend" hidden></p>
+                </figure>
+              </div>
+              <p class="muted small page-fonts" id="page-fonts" hidden></p>
+            </div>
+          </div>
+        </div>
+        <p class="muted line" id="loading" data-i18n="loading"></p>
+        <form class="new-form" id="form" hidden novalidate>
+          <h2 data-i18n="form_title"></h2>
+          <p class="form-notice" id="form-notice" role="status" hidden></p>
+          <label class="drop" id="drop">
+            <input type="file" id="f-files" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.pptx,image/png,image/jpeg,image/webp,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+            <b data-i18n="drop_title"></b>
+            <small data-i18n="drop_note"></small>
+          </label>
+          <ul class="picked" id="picked"></ul>
+          <p class="muted small" id="picked-order" hidden data-i18n="picked_order"></p>
+          <p class="error-text" id="files-error" role="alert" hidden></p>
+          <ul class="limits">
+            <li data-i18n="limit_images"></li>
+            <li data-i18n="limit_doc"></li>
+            <li data-i18n="limit_pages"></li>
+            <li data-i18n="limit_chrome"></li>
+          </ul>
+          <label class="field">
+            <span data-i18n="f_note"></span>
+            <textarea id="f-note" rows="3"></textarea>
+          </label>
+          <label class="field">
+            <span data-i18n="f_model"></span>
+            <!-- The model chip: a native select under a quiet label (app.ts paints both), as in web-slides. -->
+            <span class="model-chip"><span class="model-label" aria-hidden="true"></span><select id="f-model"></select></span>
+            <small class="muted" data-i18n="f_model_note"></small>
+          </label>
+          <label class="check">
+            <input type="checkbox" id="f-fonts" />
+            <span><span data-i18n="f_fonts"></span><small class="muted" data-i18n="f_fonts_note"></small></span>
+          </label>
+          <p class="muted small" id="env-line" hidden></p>
+          <div class="form-actions">
+            <p class="error-text" id="form-error" role="alert" hidden></p>
+            <button type="submit" class="btn primary" id="f-submit" data-i18n="f_submit"></button>
+          </div>
+        </form>
+      </section>
+      <section class="convo" id="convo">
+        <div class="messages" id="messages"></div>
+        <form class="composer" id="composer">
+          <textarea id="c-text" rows="3" aria-describedby="c-hint"></textarea>
+          <ul class="chips" id="c-files-list" hidden></ul>
+          <p class="muted small" id="c-files-note" hidden></p>
+          <p class="error-text" id="c-error" role="alert" hidden></p>
+          <div class="composer-actions">
+            <p class="muted small" id="c-hint" data-i18n="composer_hint"></p>
+            <span class="model-chip"><span class="model-label" aria-hidden="true"></span><select id="c-model"></select></span>
+            <label class="btn file-pick attach" id="c-attach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.6 8.6a2 2 0 0 1-2.8-2.8L15.4 7"/></svg><input type="file" id="c-files" multiple accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" /></label>
+            <button type="button" class="btn" id="c-stop" hidden data-i18n="stop"></button>
+            <button type="submit" class="btn primary" id="c-send" data-i18n="send"></button>
+          </div>
+          <p class="muted small c-note" id="c-model-note" hidden></p>
+        </form>
+      </section>
     </main>
+    <!-- The full-window compare view: opened by a click on either image. -->
+    <dialog class="zoom" id="zoom">
+      <div class="zoom-bar">
+        <p id="zoom-title"></p>
+        <div class="seg view-switch" id="zoom-switch" role="group">
+          <button type="button" data-show="orig" data-i18n="show_orig"></button>
+          <button type="button" data-show="rebuilt" data-i18n="show_rebuilt"></button>
+        </div>
+        <button type="button" class="btn" id="zoom-close" data-i18n="close"></button>
+      </div>
+      <div class="zoom-pair" id="zoom-pair" data-show="rebuilt">
+        <figure class="fig-orig"><figcaption data-i18n="original"></figcaption><div id="zoom-orig"></div></figure>
+        <figure class="fig-rebuilt"><figcaption data-i18n="rebuilt"></figcaption><div id="zoom-rebuilt"></div></figure>
+      </div>
+    </dialog>
     <script type="module" src="./app.ts"></script>
   </body>
 </html>

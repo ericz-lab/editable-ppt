@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Generate text hints for every page of a prepared run.
+
+Changed for the editable-ppt app: PaddleOCR is never used (paddle_token() returns "").
+
+Runs as part of `editppt prepare`, after page directories exist: each
+`pages/page_NNN/` receives canonical `text_hints.json` and `text_hints.png`
+files so page workers find their text measurements already in place.
+
+Backend selection per run:
+- With a PaddleOCR token (PADDLE_OCR_TOKEN env var, or PADDLE_OCR_TOKEN in
+  ~/.editppt/config.yaml): PDF inputs are submitted to the OCR service as ONE
+  job covering all pages; image/PPTX inputs submit each page's source.png.
+  OCR coordinates are rescaled to each page's actual source.png resolution
+  and re-measured locally with the ink metrics.
+- Without a token, or when the service fails: the built-in offline detector
+  (`text_hints.py`) runs per page, so every page still gets hints.
+
+Hint generation is best-effort: a page that fails is reported and skipped,
+and the page worker can regenerate with `editppt page hints <page_dir>`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+from deck_run_state import load_deck, load_jobs, page_dir_for, run_dir_from_target
+from text_hints import draw_overlay, page_text_hints
+
+HINTS_JSON = "text_hints.json"
+HINTS_PNG = "text_hints.png"
+
+
+def paddle_token() -> str:
+    # editable-ppt: PaddleOCR is a third-party AI service and is never called. The built-in
+    # offline detector (builtin-ink) measures text geometry; the page agent reads the text itself.
+    return ""
+
+
+def write_hints(page_dir: Path, hints: dict, overlay: bool) -> None:
+    (page_dir / HINTS_JSON).write_text(json.dumps(hints, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if overlay:
+        draw_overlay(Image.open(page_dir / "source.png"), hints["lines"], page_dir / HINTS_PNG)
+
+
+def builtin_page(page_dir: Path) -> dict:
+    hints = page_text_hints(page_dir)
+    hints["backend"] = "builtin-ink"
+    return hints
+
+
+def synthesize_pdf(page_dirs: list[Path], out_path: Path) -> None:
+    """Bundle the per-page source images into one PDF (one page per image).
+
+    Lets every input type — single image, multiple images, image-based PPTX —
+    reach the OCR service as a single batch job instead of one job per page.
+    Page size is the image's pixel size in points; build_page_hints rescales
+    the OCR coordinates back to each source.png regardless of the resolution
+    the service rendered at.
+    """
+    import fitz
+
+    document = fitz.open()
+    for page_dir in page_dirs:
+        with Image.open(page_dir / "source.png") as image:
+            width, height = image.size
+        page = document.new_page(width=width, height=height)
+        page.insert_image(fitz.Rect(0, 0, width, height), filename=str(page_dir / "source.png"))
+    document.save(out_path)
+    document.close()
+
+
+def paddle_pages(run_dir: Path, deck: dict, page_dirs: list[Path], token: str, timeout: int) -> dict[Path, dict]:
+    # editable-ppt: the PaddleOCR client (paddle_text_hints.py) is removed from this build.
+    raise RuntimeError("PaddleOCR is not part of this build")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Generate per-page text hints for a prepared run.")
+    parser.add_argument("run", help="Run directory or deck_manifest.json path.")
+    parser.add_argument("--timeout", type=int, default=300, help="OCR job timeout in seconds.")
+    parser.add_argument("--no-overlay", action="store_true", help="Skip the labeled overlay images.")
+    args = parser.parse_args()
+
+    run_dir = run_dir_from_target(args.run)
+    deck = load_deck(run_dir)
+    jobs = load_jobs(run_dir)
+    page_dirs = [page_dir_for(run_dir, page) for page in jobs.get("pages", [])]
+    page_dirs = [d for d in page_dirs if (d / "source.png").exists()]
+    if not page_dirs:
+        print("text-hints: no pages with source.png; skipped", file=sys.stderr)
+        return 0
+
+    token = paddle_token()
+    results: dict[Path, dict] = {}
+    backend = "builtin-ink"
+    if not token:
+        print("text-hints: built-in offline detector (geometry only; the page agent reads the text from the source)", file=sys.stderr)
+    if token:
+        try:
+            results = paddle_pages(run_dir, deck, page_dirs, token, args.timeout)
+            backend = "paddleocr-vl"
+        except Exception as exc:
+            print(f"text-hints: PaddleOCR failed ({exc}); falling back to built-in detector", file=sys.stderr)
+            results = {}
+
+    written = 0
+    for page_dir in page_dirs:
+        try:
+            hints = results.get(page_dir) or builtin_page(page_dir)
+            # Dense diagrams can defeat the OCR layout model entirely (the
+            # whole figure is classified as an image and only a headline
+            # survives). When OCR found almost nothing but the offline
+            # detector finds plenty, the geometric hints are more useful.
+            if hints.get("backend") == "paddleocr-vl" and len(hints["lines"]) <= 2:
+                offline = builtin_page(page_dir)
+                if len(offline["lines"]) >= 6:
+                    print(
+                        f"text-hints: {page_dir.name}: OCR found {len(hints['lines'])} text lines but the "
+                        f"offline detector found {len(offline['lines'])}; using the offline result for this page",
+                        file=sys.stderr,
+                    )
+                    hints = offline
+            write_hints(page_dir, hints, overlay=not args.no_overlay)
+            written += 1
+        except Exception as exc:
+            print(f"text-hints: {page_dir.name} failed ({exc}); worker can run `editppt page hints` itself", file=sys.stderr)
+    print(f"text-hints: wrote {written}/{len(page_dirs)} pages (backend={backend})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -2,22 +2,43 @@
 # (docs/app-packages.md, spec 2). Change it here, then `space app build editable-ppt`.
 spec: 2
 name: editable-ppt
-version: 0.1.0
+version: 0.1.8
 title: Editable PPT
-description: Turn slide images, a PDF or an image-only deck into a PowerPoint whose text and shapes can be edited.
+description: Turn slide images, a PDF or an image-only deck into a PowerPoint whose text and shapes can be edited. Built on the open-source skill image-to-editable-ppt-skill by ningzimu (github.com/ningzimu/image-to-editable-ppt-skill, MIT).
 icon: icon.svg
+repo: https://github.com/ericz-lab/editable-ppt.git
+i18n:
+  zh:
+    title: 图片转可编辑 PPT
+    description: 把幻灯片图片、PDF 或只有图片的 PPT 变成文字和形状都能编辑的 PowerPoint。基于开源 skill image-to-editable-ppt-skill（作者 ningzimu，github.com/ningzimu/image-to-editable-ppt-skill，MIT）。
+    agents:
+      rebuilder: { title: 幻灯片重建, description: 把一页幻灯片图片重建成可编辑的 PowerPoint 页面：原生文字框、形状，以及经本 Space 画图分离出的图标和图片。 }
 requires:
   spaceApi: 1
   bun: 1.3.0
 offline:
-  features: [Everything]
-  online: []
-# The app's own process: ai-space gives it PORT and starts it when someone opens it.
+  features: [Open finished rebuilds and download their decks]
+  online: [Rebuilding pages needs an agent runtime and a picture model on this Space, and Python 3.10 or newer on this machine]
+# On demand with a long idle interval: every page's agent turn holds the app's lease while it runs
+# (the Space's agent route), so a rebuild keeps going after the tab closes; 30 idle minutes cover the
+# short gaps between turns (record, finalize). The server re-attaches to running turns when it starts.
 launch:
   kind: process
   runtime: bun
   entry: server.ts
   mode: on-demand
-  idleTimeoutMs: 300000
+  idleTimeoutMs: 1800000
   health: /healthz
-# Add sections from docs/app-spec.md as the app needs them: agents, widgets, tasks, storage, ...
+agents:
+  - name: rebuilder
+    title: Slide Rebuilder
+    description: Rebuilds one slide image as an editable PowerPoint page - native text boxes and shapes, with icons and pictures separated through this Space's picture model.
+    avatar: agents/rebuilder.svg
+    prompt: agents/rebuilder.md
+    cwd: .
+    tools: [Read, Write, Edit, Glob, Grep, Bash(python3 *), Bash(uv *), Bash(editppt *), Bash(*/venv/bin/editppt *), Bash(*/venv/bin/python *), Bash(ls *), Bash(mkdir *), Bash(cp *)]
+    skills:
+      - ./skills/image-to-editable-ppt
+    memory: none
+skills:
+  - path: skills/image-to-editable-ppt
