@@ -29,6 +29,9 @@ launch:
   mode: on-demand
   idleTimeoutMs: 1800000
   health: /healthz
+# No backups: the data is uploaded slide images and the decks rebuilt from them (300+ MB a snapshot),
+# all of which the operator can make again from the originals.
+backup: false
 agents:
   - name: rebuilder
     title: Slide Rebuilder
