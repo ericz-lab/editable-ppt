@@ -2,7 +2,7 @@
 # (docs/app-packages.md, spec 2). Change it here, then `space app build editable-ppt`.
 spec: 2
 name: editable-ppt
-version: 0.1.8
+version: 0.1.9
 title: Editable PPT
 description: Turn slide images, a PDF or an image-only deck into a PowerPoint whose text and shapes can be edited. Built on the open-source skill image-to-editable-ppt-skill by ningzimu (github.com/ningzimu/image-to-editable-ppt-skill, MIT).
 icon: icon.svg
