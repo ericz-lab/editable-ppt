@@ -245,6 +245,11 @@ another AI backend.
   one of the values the Space listed (`api/models`), validated on the server (`model_invalid`).
 - Every visible string in both dictionaries; light and dark themes through tokens (the outline colours
   too); no `alert`/`confirm`/`prompt`.
+- **System bar.** Inside ai-space the page's header folds away and the panel's one bar stands over it.
+  Every control in the header the person needs carries `data-space-item` (`="main"` for the main
+  action, `="back"` for the way out of what is open), or it cannot be reached there; the logo, the name,
+  中 / EN and the theme button do not. Keep the `bar.js` line in `<head>` and the `space-bar` listener in
+  `app.ts` (docs/app-spec.md#the-system-bar in ai-space).
 - Do not edit `skills/` for app behaviour: prompts the app adds go in `appNotes` or `agents/rebuilder.md`.
 - The installed app's data directory is the person's data: read it to learn shapes, never write to it.
 
